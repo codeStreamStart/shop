@@ -1,54 +1,43 @@
-/* 全局样式 */
+/*global style*/
 html,
 body,
-#app{
+#app {
     height: 100%;
     margin: 0;
     padding: 0;
     min-width: 1366px;
 }
 
-.iconfont{
-    margin-right: 10px;
+.el-breadcrumb {
+    margin-bottom: 15px;
+    font-size: 12px;
 }
 
-.toggle-button{
-    background-color: #4A5064;
-    font-size: 10px;
-    line-height: 24px;
-    color: #fff;
-    text-align: center;
-    letter-spacing: 0.2em;
+.el-card {
+    box-sizing: 0 1px 1px rgb(0, 0, 0, 0.15) !important;
 }
 
-.el-breadcrumb{
-    margin-bottom: 20px;
+.el-table {
+    margin-top: 15px;
+    font-size: 12px;
 }
 
-.el-card{
-    box-shadow: 0 1px 1px rgba(0, 0, 0, 0.15)!important;
+.el-pagination {
+    margin-top: 15px;
 }
 
-.el-table{
-    margin-top: 20px;
+.el-cascader-panel {
+    height: 300px;
 }
 
-.el-pagination{
-    margin-top: 20px;
-}
-
-.el-cascader-panel{
-    max-height: 200px;
-}
-
-.el-steps{
+.el-steps {
     margin: 15px 0;
 }
 
-.el-step__title{
-    font-size: 15px;
+.el-step__title {
+    font-size: 13px;
 }
 
-.ql-container{
+.ql-editor {
     min-height: 300px;
 }
