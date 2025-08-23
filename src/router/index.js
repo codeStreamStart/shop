@@ -4,7 +4,9 @@ import Login from '@/components/Login.vue'
 import Home from '@/components/Home.vue'
 import Welcome from '@/components/Welcome.vue'
 import Users from '@/components/Users.vue'
+import Rights from '@/components/Rights.vue'
 import Roles from '@/components/Roles.vue'
+
 Vue.use(VueRouter)
 
 const routes = [
@@ -28,6 +30,10 @@ const routes = [
       {
         path: '/users',
         component: Users,
+      },
+      {
+        path: '/rights',
+        component: Rights,
       },
       {
         path: '/roles',
