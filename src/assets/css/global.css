@@ -41,3 +41,16 @@ body,
 .ql-editor {
     min-height: 300px;
 }
+
+.el-cascader__dropdown {
+height: 200px;
+}
+.el-cascader-panel {
+height: 200px;
+}
+.el-scrollbar__wrap {
+overflow: auto;
+}
+.el-cascader-menu__list{
+box-sizing: content-box;
+}
