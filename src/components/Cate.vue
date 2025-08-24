@@ -101,11 +101,9 @@
           <!-- options用来指定数据源 -->
           <!-- props用来指定配置对象 -->
           <el-cascader
-            expand-trigger="hover"
             :options="parentCateList"
             :props="cascaderProps"
             v-model="selectedKeys"
-            change-on-select
             @change="parentCateChanged"
             clearable
           >
@@ -209,7 +207,7 @@ export default {
         label: "cat_name",
         value: "cat_id",
         children: "children",
-        // checkStrictly: true,
+        checkStrictly: true,
         expandTrigger: "hover",
       },
       // 选中的父级分类的Id数组
