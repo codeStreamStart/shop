@@ -10,6 +10,7 @@ import Cate from '@/components/Cate.vue'
 import Params from '@/components/Params.vue'
 import List from '@/components/List.vue'
 import Add from '@/components/Add.vue'
+import Order from '@/components/Order.vue'
 
 Vue.use(VueRouter)
 
@@ -58,6 +59,10 @@ const routes = [
       {
         path: '/goods/add',
         component: Add,
+      },
+      {
+        path: '/orders',
+        component: Order,
       },
     ]
   },
