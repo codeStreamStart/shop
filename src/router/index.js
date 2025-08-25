@@ -11,6 +11,7 @@ import Params from '@/components/Params.vue'
 import List from '@/components/List.vue'
 import Add from '@/components/Add.vue'
 import Order from '@/components/Order.vue'
+import Report from '@/components/Report.vue'
 
 Vue.use(VueRouter)
 
@@ -63,6 +64,10 @@ const routes = [
       {
         path: '/orders',
         component: Order,
+      },
+      {
+        path: '/reports',
+        component: Report,
       },
     ]
   },
