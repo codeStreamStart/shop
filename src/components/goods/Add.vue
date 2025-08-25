@@ -268,7 +268,7 @@ export default {
     },
     // 处理图片预览效果
     handlePreview(file) {
-      console.log(file);
+      // console.log(file);
       this.previewPath = file.response.data.url;
       this.previewDialogVisible = true;
     },
