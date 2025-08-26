@@ -35,6 +35,16 @@
         </el-form>
       </div>
     </div>
+    
+    <!-- 页脚区域 -->
+    <footer class="login-footer">
+      <p>© 电商后台管理系统 | 图标来源：
+        <a href="https://www.flaticon.com/free-icons/coffee-shop" title="coffee shop icons" target="_blank">Coffee shop icons</a>
+        &amp;
+        <a href="https://www.flaticon.com/free-icons/bag" title="bag icons" target="_blank">Bag icons</a>
+        by Freepik - Flaticon
+      </p>
+    </footer>
   </div>
 </template>
 
@@ -86,7 +96,10 @@ export default {
 <style lang="less" scoped>
 .login_container {
   background-color: #2b4b6b;
-  height: 100%;
+  height: 100vh;
+  position: relative;
+  display: flex;
+  flex-direction: column;
 }
 
 .login_box {
@@ -129,5 +142,54 @@ export default {
 .btns {
   display: flex;
   justify-content: flex-end;
+}
+
+// 登录页面footer样式
+.login-footer {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 15px;
+  text-align: center;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.7);
+  background: rgba(0, 0, 0, 0.2);
+  backdrop-filter: blur(5px);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  
+  p {
+    margin: 0;
+    line-height: 1.4;
+  }
+  
+  a {
+    color: rgba(255, 255, 255, 0.8);
+    text-decoration: none;
+    margin: 0 3px;
+    transition: all 0.3s ease;
+    
+    &:hover {
+      color: #fff;
+      text-decoration: underline;
+    }
+  }
+}
+
+// 响应式设计
+@media (max-width: 768px) {
+  .login_box {
+    width: 90%;
+    max-width: 400px;
+  }
+  
+  .login-footer {
+    font-size: 11px;
+    padding: 10px;
+    
+    p {
+      line-height: 1.3;
+    }
+  }
 }
 </style>

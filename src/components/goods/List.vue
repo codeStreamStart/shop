@@ -53,6 +53,7 @@
               type="primary"
               icon="el-icon-edit"
               size="mini"
+              @click="goEditPage(scope.row.goods_id)"
             ></el-button>
             <el-button
               type="danger"
@@ -147,6 +148,10 @@ export default {
     // 添加商品
     goAddPage() {
       this.$router.push("/goods/add");
+    },
+    // 编辑商品
+    goEditPage(id) {
+      this.$router.push(`/goods/edit/${id}`);
     },
   },
 };
