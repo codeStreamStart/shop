@@ -59,20 +59,20 @@
           >
             <el-tab-pane label="基本信息" name="0">
               <el-form-item label="商品名称" prop="goods_name">
-                <el-input v-model="editForm.goods_name"></el-input>
+                <el-input v-model="editGoodsName"></el-input>
               </el-form-item>
               <el-form-item label="商品价格" prop="goods_price">
-                <el-input v-model="editForm.goods_price" type="number"></el-input>
+                <el-input v-model="editGoodsPrice" type="number"></el-input>
               </el-form-item>
               <el-form-item label="商品重量" prop="goods_weight">
-                <el-input v-model="editForm.goods_weight" type="number"></el-input>
+                <el-input v-model="editGoodsWeight" type="number"></el-input>
               </el-form-item>
               <el-form-item label="商品数量" prop="goods_number">
-                <el-input v-model="editForm.goods_number" type="number"></el-input>
+                <el-input v-model="editGoodsNumber" type="number"></el-input>
               </el-form-item>
               <el-form-item label="商品分类" prop="goods_cat">
                 <el-cascader
-                  v-model="editForm.goods_cat"
+                  v-model="editGoodsCat"
                   :options="catelist"
                   :props="cateProps"
                   @change="handleChange"
@@ -142,9 +142,9 @@
             </el-tab-pane>
             <el-tab-pane label="商品内容" name="4">
               <!-- 富文本编辑器组件 -->
-              <quill-editor v-model="editForm.goods_introduce"></quill-editor>
+              <quill-editor v-model="editGoodsIntroduce"></quill-editor>
               <!-- 更新商品的按钮 -->
-              <el-button type="primary" class="btnAdd" @click="updateGoods"
+              <el-button type="primary" class="btnAdd" @click="updateGoodsInfo"
                 >更新商品</el-button
               >
               <el-button @click="goBack">取消</el-button>
@@ -166,29 +166,13 @@
 </template>
 
 <script>
-import _ from 'lodash'
+import { mapGetters, mapActions } from 'vuex'
+
 export default {
   name: "Edit",
   data() {
     return {
-      loading: true,
-      goodsId: '',
-      activeIndex: "0",
-      //  编辑商品的表单数据对象
-      editForm: {
-        goods_name: "",
-        goods_price: 0,
-        goods_weight: 0,
-        goods_number: 0,
-        // 商品所处分类数组
-        goods_cat: [],
-        // 图片数组
-        pics: [],
-        // 商品的详情描述
-        goods_introduce: "",
-        attrs: [],
-      },
-      //  编辑表单商品的验证规则对象
+      // 编辑表单商品的验证规则对象
       editFormRules: {
         goods_name: {
           required: true,
@@ -216,103 +200,148 @@ export default {
           trigger: "blur",
         },
       },
-      //   所有商品分类数据
-      catelist: [],
-      cateProps: {
-        label: "cat_name",
-        value: "cat_id",
-        children: "children",
-        expandTrigger: "hover",
-      },
-      //   动态参数列表数据
-      manyTableData: [],
-      //   静态属性列表数据
-      onlyTableData: [],
-      //   上传图片的URL地址
-      uploadUrl: "http://127.0.0.1:8888/api/private/v1/upload",
-      //   图片上传组件的headers请求头对象
-      headersObj: {
-        Authorization: window.sessionStorage.getItem("token"),
-      },
-      //   预览图片的url地址
-      previewPath: "",
-      //   控制预览图片对话框的显示与隐藏
-      previewDialogVisible: false,
-      // 文件列表
-      fileList: []
     };
   },
-  created() {
-    this.goodsId = this.$route.params.id
-    this.getCateList()
-    this.getGoodsDetail()
+  
+  computed: {
+    // 映射商品模块的 getters
+    ...mapGetters({
+      loading: 'goods/getEditLoading',
+      _activeIndex: 'goods/getEditActiveIndex', // 使用私有名称
+      _editForm: 'goods/getEditForm', // 使用私有名称
+      catelist: 'goods/getCategoriesList',
+      cateProps: 'goods/getCateProps',
+      manyTableData: 'goods/getEditManyTableData',
+      onlyTableData: 'goods/getEditOnlyTableData',
+      uploadConfig: 'goods/getUploadConfig',
+      _previewPath: 'goods/getPreviewPath',
+      _previewDialogVisible: 'goods/getPreviewDialogVisible',
+      currentCateId: 'goods/getEditCurrentCateId',
+      goodsId: 'goods/getCurrentGoodsId',
+      fileList: 'goods/getEditFileList',
+      getFullImageUrl: 'goods/getFullImageUrl'
+    }),
+    
+    // activeIndex 的双向绑定计算属性
+    activeIndex: {
+      get() {
+        return this._activeIndex;
+      },
+      set(value) {
+        this.$store.commit('goods/SET_EDIT_ACTIVE_INDEX', value);
+      }
+    },
+    
+    // editForm 的双向绑定计算属性
+    editForm: {
+      get() {
+        return this._editForm;
+      },
+      set(value) {
+        this.$store.commit('goods/SET_EDIT_FORM', value);
+      }
+    },
+    
+    // 表单字段的双向绑定计算属性
+    editGoodsName: {
+      get() { return this._editForm.goods_name; },
+      set(value) { 
+        this.$store.commit('goods/UPDATE_EDIT_FORM_FIELD', { field: 'goods_name', value }); 
+      }
+    },
+    editGoodsPrice: {
+      get() { return this._editForm.goods_price; },
+      set(value) { 
+        this.$store.commit('goods/UPDATE_EDIT_FORM_FIELD', { field: 'goods_price', value }); 
+      }
+    },
+    editGoodsWeight: {
+      get() { return this._editForm.goods_weight; },
+      set(value) { 
+        this.$store.commit('goods/UPDATE_EDIT_FORM_FIELD', { field: 'goods_weight', value }); 
+      }
+    },
+    editGoodsNumber: {
+      get() { return this._editForm.goods_number; },
+      set(value) { 
+        this.$store.commit('goods/UPDATE_EDIT_FORM_FIELD', { field: 'goods_number', value }); 
+      }
+    },
+    editGoodsCat: {
+      get() { return this._editForm.goods_cat; },
+      set(value) { 
+        this.$store.commit('goods/UPDATE_EDIT_FORM_FIELD', { field: 'goods_cat', value }); 
+      }
+    },
+    editGoodsIntroduce: {
+      get() { return this._editForm.goods_introduce; },
+      set(value) { 
+        this.$store.commit('goods/UPDATE_EDIT_FORM_FIELD', { field: 'goods_introduce', value }); 
+      }
+    },
+    
+    // previewPath 的双向绑定计算属性
+    previewPath: {
+      get() {
+        return this._previewPath;
+      },
+      set(value) {
+        this.$store.commit('goods/SET_PREVIEW_PATH', value);
+      }
+    },
+    
+    // previewDialogVisible 的双向绑定计算属性
+    previewDialogVisible: {
+      get() {
+        return this._previewDialogVisible;
+      },
+      set(value) {
+        this.$store.commit('goods/SET_PREVIEW_DIALOG_VISIBLE', value);
+      }
+    },
+    
+    // 上传URL
+    uploadUrl() {
+      return this.uploadConfig.uploadUrl;
+    },
+    
+    // 上传请求头
+    headersObj() {
+      return this.uploadConfig.headersObj;
+    },
+    
+    // 当前分类ID（兼容原模板中的 cateId 变量名）
+    cateId() {
+      return this.currentCateId;
+    }
   },
+  
+  created() {
+    const goodsId = this.$route.params.id;
+    this.initEditGoodsPage(goodsId);
+  },
+  
   methods: {
-    // 获取所有商品分类数据
-    async getCateList() {
-      const { data: res } = await this.$http.get("categories");
-      if (res.meta.status !== 200) {
-        return this.$message.error("获取商品分类数据失败！");
-      }
-      this.catelist = res.data;
-    },
-    
-    // 获取商品详情
-    async getGoodsDetail() {
-      try {
-        const { data: res } = await this.$http.get(`goods/${this.goodsId}`)
-        if (res.meta.status !== 200) {
-          return this.$message.error("获取商品详情失败！")
-        }
-        
-        // 填充表单数据
-        const goods = res.data
-        this.editForm = {
-          goods_name: goods.goods_name,
-          goods_price: goods.goods_price,
-          goods_weight: goods.goods_weight,
-          goods_number: goods.goods_number,
-          goods_cat: this.parseGoodsCat(goods.goods_cat), // 解析分类数据
-          pics: goods.pics || [],
-          goods_introduce: goods.goods_introduce || "",
-          attrs: goods.attrs || []
-        }
-        
-        // 设置文件列表用于显示现有图片
-        this.fileList = (goods.pics || []).map(pic => ({
-          name: pic.pics_id,
-          url: this.getFullImageUrl(pic.pics_mid)
-        }))
-        
-        this.loading = false
-      } catch (error) {
-        this.$message.error("获取商品详情失败！")
-        this.loading = false
-      }
-    },
-    
-    // 解析商品分类字符串为数组
-    parseGoodsCat(catStr) {
-      if (!catStr) return []
-      return catStr.split(',').map(id => parseInt(id))
-    },
-    
-    // 获取完整的图片URL
-    getFullImageUrl(relativePath) {
-      if (!relativePath) return ''
-      return `http://127.0.0.1:8888/${relativePath}`
-    },
+    // 映射商品模块的 actions
+    ...mapActions({
+      initEditGoodsPage: 'goods/initEditGoodsPage',
+      fetchEditManyAttributes: 'goods/fetchEditManyAttributes',
+      fetchEditOnlyAttributes: 'goods/fetchEditOnlyAttributes',
+      handleEditCascaderChange: 'goods/handleEditCascaderChange',
+      updateGoods: 'goods/updateGoods',
+      handleEditImageUploadSuccess: 'goods/handleEditImageUploadSuccess',
+      handleEditImageRemove: 'goods/handleEditImageRemove',
+      handleEditImagePreview: 'goods/handleEditImagePreview'
+    }),
     
     // 级联选择器选中项变化时触发这个函数
     handleChange() {
-      if (this.editForm.goods_cat.length !== 3) {
-        this.editForm.goods_cat = [];
-      }
+      this.handleEditCascaderChange();
     },
     
     // 切换标签页之前触发
     beforeTabLeave(activeName, oldActiveName) {
-      if (oldActiveName === "0" && this.editForm.goods_cat.length !== 3) {
+      if (oldActiveName === "0" && this.editGoodsCat.length !== 3) {
         this.$message.error("请先选择商品分类！");
         return false;
       }
@@ -321,45 +350,26 @@ export default {
     // 标签页被点击时触发
     async tabClicked() {
       if (this.activeIndex === "1") {
-        const { data: res } = await this.$http.get(
-          `categories/${this.cateId}/attributes`,
-          {
-            params: { sel: "many" },
-          }
-        );
-        if (res.meta.status !== 200) {
-          return this.$message.error("获取动态参数列表失败！");
+        const result = await this.fetchEditManyAttributes(this.cateId);
+        if (!result.success) {
+          this.$message.error(result.message || "获取动态参数列表失败！");
         }
-        res.data.forEach((item) => {
-          item.attr_vals =
-            item.attr_vals.length === 0 ? [] : item.attr_vals.split(" ");
-        });
-        this.manyTableData = res.data;
       } else if (this.activeIndex === "2") {
-        const { data: res } = await this.$http.get(
-          `categories/${this.cateId}/attributes`,
-          {
-            params: { sel: "only" },
-          }
-        );
-        if (res.meta.status !== 200) {
-          return this.$message.error("获取静态属性列表失败！");
+        const result = await this.fetchEditOnlyAttributes(this.cateId);
+        if (!result.success) {
+          this.$message.error(result.message || "获取静态属性列表失败！");
         }
-        this.onlyTableData = res.data;
       }
     },
     
     // 处理图片预览效果
     handlePreview(file) {
-      this.previewPath = file.response ? file.response.data.url : file.url;
-      this.previewDialogVisible = true;
+      this.handleEditImagePreview(file);
     },
     
     // 处理移除图片的操作
     handleRemove(file) {
-      const filePath = file.response ? file.response.data.tmp_path : file.url;
-      const i = this.editForm.pics.findIndex((x) => x.pic === filePath);
-      this.editForm.pics.splice(i, 1);
+      this.handleEditImageRemove({ file });
     },
     
     // 删除现有图片
@@ -369,73 +379,38 @@ export default {
         cancelButtonText: '取消',
         type: 'warning'
       }).then(() => {
-        this.editForm.pics.splice(index, 1)
-        this.fileList.splice(index, 1)
-        this.$message.success('图片删除成功！')
+        this.handleEditImageRemove({ index });
+        this.$message.success('图片删除成功！');
       }).catch(() => {
-        this.$message.info('已取消删除')
-      })
+        this.$message.info('已取消删除');
+      });
     },
     
     // 监听图片上传成功的事件
     handleSuccess(response) {
-      const picInfo = { pic: response.data.tmp_path };
-      this.editForm.pics.push(picInfo);
+      this.handleEditImageUploadSuccess(response);
     },
     
     // 更新商品
-    updateGoods() {
+    async updateGoodsInfo() {
       this.$refs.editFormRef.validate(async (valid) => {
         if (!valid) {
           return this.$message.error("请填写必要的表单项！");
         }
         
-        // 处理级联选择器
-        const form = _.cloneDeep(this.editForm);
-        form.goods_cat = form.goods_cat.join(",");
-        
-        // 处理动态参数
-        this.manyTableData.forEach((item) => {
-          const newInfo = {
-            attr_id: item.attr_id,
-            attr_value: item.attr_vals.join(" "),
-          };
-          this.editForm.attrs.push(newInfo);
-        });
-        
-        // 处理静态属性
-        this.onlyTableData.forEach((item) => {
-          const newInfo = {
-            attr_id: item.attr_id,
-            attr_value: item.attr_vals,
-          };
-          this.editForm.attrs.push(newInfo);
-        });
-        
-        form.attrs = this.editForm.attrs;
-        
-        // 发起请求更新商品信息
-        const { data: res } = await this.$http.put(`goods/${this.goodsId}`, form);
-        if (res.meta.status !== 200) {
-          return this.$message.error("更新商品失败！");
+        const result = await this.updateGoods();
+        if (!result.success) {
+          this.$message.error(result.message);
+        } else {
+          this.$message.success(result.message);
+          this.$router.push("/goods");
         }
-        
-        this.$message.success("更新商品成功！");
-        this.$router.push("/goods");
       });
     },
     
     // 返回商品列表
     goBack() {
       this.$router.push("/goods");
-    },
-  },
-  computed: {
-    cateId() {
-      if (this.editForm.goods_cat.length === 3) {
-        return this.editForm.goods_cat[2];
-      }
-      return null;
     },
   },
 };

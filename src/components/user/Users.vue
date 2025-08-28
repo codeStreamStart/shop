@@ -16,17 +16,17 @@
             placeholder="请输入内容"
             v-model="queryInfo.query"
             clearable
-            @clear="getUserList"
+            @clear="handleSearch"
           >
             <el-button
               slot="append"
               icon="el-icon-search"
-              @click="getUserList"
+              @click="handleSearch"
             ></el-button>
           </el-input>
         </el-col>
         <el-col :span="4">
-          <el-button type="primary" @click="addDialogVisible = true"
+          <el-button type="primary" @click="showAddDialog"
             >添加用户</el-button
           >
         </el-col>
@@ -109,22 +109,22 @@
         label-width="70px"
       >
         <el-form-item label="用户名" prop="username">
-          <el-input v-model="addForm.username"></el-input>
+          <el-input v-model="addFormUsername"></el-input>
         </el-form-item>
         <el-form-item label="密码" prop="password">
-          <el-input v-model="addForm.password" type="password"></el-input>
+          <el-input v-model="addFormPassword" type="password"></el-input>
         </el-form-item>
         <el-form-item label="邮箱" prop="email">
-          <el-input v-model="addForm.email"></el-input>
+          <el-input v-model="addFormEmail"></el-input>
         </el-form-item>
         <el-form-item label="手机号" prop="mobile">
-          <el-input v-model="addForm.mobile"></el-input>
+          <el-input v-model="addFormMobile"></el-input>
         </el-form-item>
       </el-form>
       <!-- 底部区域 -->
       <span slot="footer" class="dialog-footer">
-        <el-button @click="addDialogVisible = false">取 消</el-button>
-        <el-button type="primary" @click="addUser">确 定</el-button>
+        <el-button @click="closeAddDialog">取 消</el-button>
+        <el-button type="primary" @click="handleAddUser">确 定</el-button>
       </span>
     </el-dialog>
 
@@ -145,14 +145,14 @@
           <el-input v-model="editForm.username" disabled></el-input>
         </el-form-item>
         <el-form-item label="邮箱" prop="email">
-          <el-input v-model="editForm.email"></el-input>
+          <el-input v-model="editFormEmail"></el-input>
         </el-form-item>
         <el-form-item label="手机" prop="mobile">
-          <el-input v-model="editForm.mobile"></el-input>
+          <el-input v-model="editFormMobile"></el-input>
         </el-form-item>
       </el-form>
       <span slot="footer" class="dialog-footer">
-        <el-button @click="editDialogVisible = false">取 消</el-button>
+        <el-button @click="closeEditDialog">取 消</el-button>
         <el-button type="primary" @click="editUserInfo">确 定</el-button>
       </span>
     </el-dialog>
@@ -167,7 +167,7 @@
         <p>当前的用户：{{userInfo.username}}</p>
         <p>当前的角色：{{userInfo.role_name}}</p>
         <p>分配新角色：
-          <el-select v-model="selectedRoleId" placeholder="请选择">
+          <el-select :value="selectedRoleId" @change="handleRoleChange" placeholder="请选择">
             <el-option 
               v-for="item in rolesList" 
               :key="item.id" 
@@ -178,7 +178,7 @@
         </p>
       </div>
       <span slot="footer" class="dialog-footer">
-        <el-button @click="setRoleDialogVisible = false">取 消</el-button>
+        <el-button @click="closeRoleDialog">取 消</el-button>
         <el-button type="primary" @click="saveRoleInfo">确 定</el-button>
       </span>
     </el-dialog>
@@ -187,6 +187,8 @@
 </template>
 
 <script>
+import { mapGetters, mapActions } from 'vuex'
+
 export default {
   name: "Users",
   data() {
@@ -212,29 +214,6 @@ export default {
       cb(new Error("请输入合法的手机号"));
     };
     return {
-      // 获取用户列表的参数对象
-      queryInfo: {
-        query: "",
-        // 当前的页数
-        pagenum: 1,
-        // 当前每页显示多少条数据
-        pagesize: 2,
-      },
-      userlist: [],
-      total: 0,
-      // 控制添加用户对话框的显示与隐藏
-      addDialogVisible: false,
-      // 控制修改用户对话框的显示与隐藏
-      editDialogVisible: false,
-      // 添加用户的表单数据
-      addForm: {
-        username: "",
-        password: "",
-        email: "",
-        mobile: "",
-      },
-      // 查询到的用户信息对象
-      editForm: {},
       // 添加表单的验证规则对象
       addFormRules: {
         username: [
@@ -274,108 +253,165 @@ export default {
           { required: true, message: "请输入用户手机", trigger: "blur" },
           { validator: checkMobile, trigger: "blur" },
         ],
-      },
-      // 控制分配角色对话框的显示与隐藏
-      setRoleDialogVisible:false,
-      // 需要被分配角色的用户信息
-      userInfo:{},
-      // 所有角色的数据列表
-      rolesList:[],
-      // 已选中的角色id值
-      selectedRoleId:''
+      }
     };
   },
+  computed: {
+    // 映射用户模块的 getters
+    ...mapGetters({
+      userList: 'user/getUserList',
+      queryInfo: 'user/getQueryInfo', 
+      total: 'user/getTotal',
+      addDialogVisible: 'user/getAddDialogVisible',
+      editDialogVisible: 'user/getEditDialogVisible',
+      setRoleDialogVisible: 'user/getRoleDialogVisible',
+      addForm: 'user/getAddForm',
+      editForm: 'user/getEditForm',
+      userInfo: 'user/getUserInfo',
+      selectedRoleId: 'user/getSelectedRoleId',
+      loading: 'user/getLoading'
+    }),
+    // 映射角色模块的 getters
+    ...mapGetters({
+      rolesList: 'roles/getRolesList'
+    }),
+    
+    // 为了兼容原模板中的 userlist 变量名
+    userlist() {
+      return this.userList;
+    },
+    
+    // 表单字段的双向绑定计算属性
+    addFormUsername: {
+      get() { return this.addForm.username; },
+      set(value) { this.$store.commit('user/UPDATE_ADD_FORM_FIELD', { field: 'username', value }); }
+    },
+    addFormPassword: {
+      get() { return this.addForm.password; },
+      set(value) { this.$store.commit('user/UPDATE_ADD_FORM_FIELD', { field: 'password', value }); }
+    },
+    addFormEmail: {
+      get() { return this.addForm.email; },
+      set(value) { this.$store.commit('user/UPDATE_ADD_FORM_FIELD', { field: 'email', value }); }
+    },
+    addFormMobile: {
+      get() { return this.addForm.mobile; },
+      set(value) { this.$store.commit('user/UPDATE_ADD_FORM_FIELD', { field: 'mobile', value }); }
+    },
+    
+    editFormEmail: {
+      get() { return this.editForm.email; },
+      set(value) { this.$store.commit('user/UPDATE_EDIT_FORM_FIELD', { field: 'email', value }); }
+    },
+    editFormMobile: {
+      get() { return this.editForm.mobile; },
+      set(value) { this.$store.commit('user/UPDATE_EDIT_FORM_FIELD', { field: 'mobile', value }); }
+    }
+  },
+  
   created() {
-    this.getUserList();
+    this.fetchUserList();
   },
   methods: {
+    // 映射用户模块的 actions
+    ...mapActions({
+      fetchUserList: 'user/fetchUserList',
+      searchUsers: 'user/searchUsers',
+      handlePageSizeChange: 'user/handlePageSizeChange', 
+      handlePageChange: 'user/handlePageChange',
+      changeUserState: 'user/changeUserState',
+      addUser: 'user/addUser',
+      fetchUserDetail: 'user/fetchUserDetail',
+      updateUser: 'user/updateUser',
+      deleteUser: 'user/deleteUser',
+      prepareRoleAssignment: 'user/prepareRoleAssignment',
+      assignUserRole: 'user/assignUserRole',
+      resetAddDialog: 'user/resetAddDialog',
+      resetEditDialog: 'user/resetEditDialog', 
+      resetRoleDialog: 'user/resetRoleDialog'
+    }),
+    // 映射角色模块的 actions
+    ...mapActions({
+      fetchRolesList: 'roles/fetchRolesList'
+    }),
+    
+    // 获取用户列表的包装方法
     async getUserList() {
-      let { data: res } = await this.$http.get("users", {
-        params: this.queryInfo,
-      });
-      if (res.meta.status !== 200) {
-        return this.$message.error("获取用户列表失败！");
+      const result = await this.fetchUserList();
+      if (!result.success) {
+        this.$message.error(result.message);
       }
-      this.userlist = res.data.users;
-      this.total = res.data.total;
-      // console.log(res);
     },
     // 监听pagesize改变的事件
-    handleSizeChange(newSize) {
-      // console.log(newSize);
-      this.queryInfo.pagesize = newSize;
-      this.getUserList();
+    async handleSizeChange(newSize) {
+      const result = await this.handlePageSizeChange(newSize);
+      if (!result.success) {
+        this.$message.error(result.message);
+      }
     },
-    // 监听页码值改变的事件
-    handleCurrentChange(newPage) {
-      // console.log(newPage);
-      this.queryInfo.pagenum = newPage;
-      this.getUserList();
+    // 监听页码值改变的事件  
+    async handleCurrentChange(newPage) {
+      const result = await this.handlePageChange(newPage);
+      if (!result.success) {
+        this.$message.error(result.message);
+      }
     },
     // 监视switch开关状态的改变
     async userStateChange(userinfo) {
-      // console.log(userinfo);
-      const { data: res } = await this.$http.put(
-        `users/${userinfo.id}/state/${userinfo.mg_state}`
-      );
-      if (res.meta.status !== 200) {
+      const result = await this.changeUserState({
+        userId: userinfo.id,
+        newState: userinfo.mg_state
+      });
+      
+      if (!result.success) {
+        // 状态更新失败，回滚状态
         userinfo.mg_state = !userinfo.mg_state;
-        return this.$message.error("更新用户状态失败");
+        this.$message.error(result.message);
+      } else {
+        this.$message.success(result.message);
       }
-      this.$message.success("更新用户状态成功");
     },
     // 监听添加用户对话框的关闭事件
     addDialogClosed() {
       this.$refs.addFormRef.resetFields();
+      this.resetAddDialog();
     },
-    // 点击按钮，添加新用户
-    addUser() {
+    // 点击按钮，添加新用户 
+    async handleAddUser() {
       this.$refs.addFormRef.validate(async (valid) => {
         if (!valid) return;
-        // 可以发起添加用户的网络请求
-        const { data: res } = await this.$http.post("users", this.addForm);
-        if (res.meta.status !== 201) {
-          this.$message.error("添加用户信息失败");
+        
+        const result = await this.addUser();
+        if (!result.success) {
+          this.$message.error(result.message);
+        } else {
+          this.$message.success(result.message);
         }
-        this.$message.success("添加用户信息成功");
-        // 隐藏添加用户的对话框
-        this.addDialogVisible = false;
-        // 刷新用户列表
-        this.getUserList();
       });
     },
     // 展示编辑用户的对话框
     async showEditDialog(id) {
-      const { data: res } = await this.$http.get("users/" + id);
-      if (res.meta.status !== 200) {
-        return this.$message.error("查询用户信息失败！");
+      const result = await this.fetchUserDetail(id);
+      if (!result.success) {
+        this.$message.error(result.message);
       }
-      this.editForm = res.data;
-      this.editDialogVisible = true;
     },
     // 监听修改用户对话框的关闭事件
     editDialogClosed() {
       this.$refs.editFormRef.resetFields();
+      this.resetEditDialog();
     },
     // 修改用户信息并提交
     editUserInfo() {
       this.$refs.editFormRef.validate(async (valid) => {
         if (!valid) return;
-        // 发起修改用户信息的数据请求
-        const {data:res} = await this.$http.put("users/" + this.editForm.id, {
-          email: this.editForm.email,
-          mobile: this.editForm.mobile,
-        });
-
-        if(res.meta.status !== 200){
-          return this.$message.error('更新用户信息失败！')
+        
+        const result = await this.updateUser();
+        if (!result.success) {
+          this.$message.error(result.message);
+        } else {
+          this.$message.success(result.message);
         }
-        // 关闭对话框
-        this.editDialogVisible = false
-        // 刷新数据列表
-        this.getUserList()
-        // 提示修改成功
-        this.$message.success('更新用户信息成功！')
       });
     },
     // 根据id删除对应的用户信息
@@ -390,55 +426,74 @@ export default {
           type: 'warning'
         }
       ).catch(err => err)
-      // 如果用户确认删除  返回值为字符串 confirm
-      // 如果用户取消删除   返回字符串 cancel
-      // console.log(confirmResult)
+      
       if (confirmResult !== 'confirm') {
         return this.$message.info('已经取消删除')
       }
-      const { data: res } = await this.$http.delete(`users/${id}`)
-      if (res.meta.status !== 200) {
-        return this.$message.error('删除用户失败')
+      
+      const result = await this.deleteUser(id);
+      if (!result.success) {
+        this.$message.error(result.message);
+      } else {
+        this.$message.success(result.message);
       }
-      this.$message.success('删除用户成功')
-      this.getUserList()
     },
     // 展示分配角色的对话框
     async setRole(userInfo){
-      this.userInfo = userInfo
-      // 在展示对话框之前，获取所有角色的列表
-      const {data:res} = await this.$http.get('roles')
-      if(res.meta.status !== 200){
-        return this.$message.error('获取角色列表失败！')
+      // 准备角色分配
+      await this.prepareRoleAssignment(userInfo);
+      
+      // 获取所有角色的列表
+      const result = await this.fetchRolesList();
+      if (!result.success) {
+        this.$message.error(result.message);
       }
-
-      this.rolesList = res.data
-      this.setRoleDialogVisible = true
     },
     // 点击按钮，分配角色
     async saveRoleInfo(){
-      if (!this.selectedRoleId) {
-        return this.$message.error('请选择要分配的角色！')
+      const result = await this.assignUserRole();
+      if (!result.success) {
+        this.$message.error(result.message);
+      } else {
+        this.$message.success(result.message);
       }
-      const { data: res } = await this.$http.put(
-        `users/${this.userInfo.id}/role`,
-        {
-          rid: this.selectedRoleId
-        }
-      )
-
-      if (res.meta.status !== 200) {
-        return this.$message.error('更新角色信息失败！')
-      }
-
-      this.$message.success('更新角色信息成功！')
-      this.getUserList()
-      this.setRoleDialogVisible = false
     },
     // 监听分配角色对话框的关闭事件
     setRoleDialogClosed() {
-      this.selectedRoleId = ''
-      this.userInfo = {}
+      this.resetRoleDialog();
+    },
+    
+    // 搜索用户
+    async handleSearch() {
+      const result = await this.searchUsers(this.queryInfo.query);
+      if (!result.success) {
+        this.$message.error(result.message);
+      }
+    },
+    
+    // 显示添加用户对话框
+    showAddDialog() {
+      this.$store.commit('user/SET_ADD_DIALOG_VISIBLE', true);
+    },
+    
+    // 关闭添加用户对话框
+    closeAddDialog() {
+      this.$store.commit('user/SET_ADD_DIALOG_VISIBLE', false);
+    },
+    
+    // 关闭编辑用户对话框
+    closeEditDialog() {
+      this.$store.commit('user/SET_EDIT_DIALOG_VISIBLE', false);
+    },
+    
+    // 关闭分配角色对话框
+    closeRoleDialog() {
+      this.$store.commit('user/SET_ROLE_DIALOG_VISIBLE', false);
+    },
+    
+    // 处理角色选择变化
+    handleRoleChange(roleId) {
+      this.$store.commit('user/SET_SELECTED_ROLE_ID', roleId);
     }
   },
 };

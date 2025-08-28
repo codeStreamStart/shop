@@ -28,6 +28,7 @@
         index-text="序号"
         border
         :show-row-hover="false"
+        v-loading="loading"
       >
         <!-- 是否有效 -->
         <template slot="isok" slot-scope="scope">
@@ -95,7 +96,7 @@
         label-width="100px"
       >
         <el-form-item label="分类名称：" prop="cat_name">
-          <el-input v-model="addCateForm.cat_name"></el-input>
+          <el-input v-model="addCateFormCatName"></el-input>
         </el-form-item>
         <el-form-item label="父级分类：">
           <!-- options用来指定数据源 -->
@@ -111,7 +112,7 @@
         </el-form-item>
       </el-form>
       <span slot="footer" class="dialog-footer">
-        <el-button @click="addCateDialogVisible = false">取 消</el-button>
+        <el-button @click="closeAddCateDialog">取 消</el-button>
         <el-button type="primary" @click="addCate">确 定</el-button>
       </span>
     </el-dialog>
@@ -121,6 +122,7 @@
       title="修改分类"
       :visible.sync="editCateDialogVisible"
       width="50%"
+      @close="editCateDialogClosed"
     >
       <el-form
         :model="editCateForm"
@@ -129,11 +131,11 @@
         label-width="100px"
       >
         <el-form-item label="分类名称：" prop="cat_name">
-          <el-input v-model="editCateForm.cat_name"></el-input>
+          <el-input v-model="editCateFormCatName"></el-input>
         </el-form-item>
       </el-form>
       <span slot="footer" class="dialog-footer">
-        <el-button @click="editCateDialogVisible = false">取 消</el-button>
+        <el-button @click="closeEditCateDialog">取 消</el-button>
         <el-button type="primary" @click="editCateFormDialog">确 定</el-button>
       </span>
     </el-dialog>
@@ -141,81 +143,18 @@
 </template>
 
 <script>
+import { mapGetters, mapActions } from 'vuex'
+
 export default {
   name: "Cate",
   data() {
     return {
-      // 查询条件
-      queryInfo: {
-        type: 3,
-        pagenum: 1,
-        pagesize: 5,
-      },
-      // 商品分类的数据列表，默认为空
-      catelist: [],
-      // 总数据条数
-      total: 0,
-      // 为table指定列的定义
-      columns: [
-        {
-          label: "分类名称",
-          prop: "cat_name",
-        },
-        {
-          label: "是否有效",
-          // 表示，将当前列定义为模板列
-          type: "template",
-          // 表示当前这一列使用模板名称
-          template: "isok",
-        },
-        {
-          label: "排序",
-          // 表示，将当前列定义为模板列
-          type: "template",
-          // 表示当前这一列使用模板名称
-          template: "order",
-        },
-        {
-          label: "操作",
-          // 表示，将当前列定义为模板列
-          type: "template",
-          // 表示当前这一列使用模板名称
-          template: "opt",
-        },
-      ],
-      // 控制添加分类对话框的显示与隐藏
-      addCateDialogVisible: false,
-      // 添加分类的表单数据对象
-      addCateForm: {
-        // 将要添加的分类的名称
-        cat_name: "",
-        // 父级分类的id
-        cat_pid: 0,
-        // 分类的等级，默认要添加的是1级分类
-        cat_level: 0,
-      },
       // 添加分类表单的验证规则对象
       addCateFormRules: {
         cat_name: [
           { required: true, message: "请输入分类名称", trigger: "blur" },
         ],
       },
-      // 父级分类的列表
-      parentCateList: [],
-      // 指定级联选择器的配置对象
-      cascaderProps: {
-        label: "cat_name",
-        value: "cat_id",
-        children: "children",
-        checkStrictly: true,
-        expandTrigger: "hover",
-      },
-      // 选中的父级分类的Id数组
-      selectedKeys: [],
-      // 控制修改分类对话框的显示与隐藏
-      editCateDialogVisible: false,
-      // 查询到的分类信息对象
-      editCateForm: {},
       // 修改分类表单的验证规则对象
       editCateRules: {
         cat_name: [
@@ -224,131 +163,150 @@ export default {
       },
     };
   },
-  created() {
-    this.getCateList();
+  
+  computed: {
+    // 映射商品分类模块的 getters
+    ...mapGetters({
+      categoriesList: 'categories/getCategoriesList',
+      queryInfo: 'categories/getQueryInfo',
+      total: 'categories/getTotal',
+      addCateDialogVisible: 'categories/getAddCateDialogVisible',
+      editCateDialogVisible: 'categories/getEditCateDialogVisible',
+      addCateForm: 'categories/getAddCateForm',
+      editCateForm: 'categories/getEditCateForm',
+      parentCateList: 'categories/getParentCateList',
+      selectedKeys: 'categories/getSelectedKeys',
+      cascaderProps: 'categories/getCascaderProps',
+      columns: 'categories/getColumns',
+      loading: 'categories/getLoading'
+    }),
+    
+    // 为了兼容原模板中的 catelist 变量名
+    catelist() {
+      return this.categoriesList;
+    },
+    
+    // 表单字段的双向绑定计算属性
+    addCateFormCatName: {
+      get() { return this.addCateForm.cat_name; },
+      set(value) { this.$store.commit('categories/UPDATE_ADD_CATE_FORM_FIELD', { field: 'cat_name', value }); }
+    },
+    
+    editCateFormCatName: {
+      get() { return this.editCateForm.cat_name; },
+      set(value) { this.$store.commit('categories/UPDATE_EDIT_CATE_FORM_FIELD', { field: 'cat_name', value }); }
+    }
   },
+  
+  created() {
+    this.fetchCategoriesList();
+  },
+  
   methods: {
-    // 获取商品分类数据
-    async getCateList() {
-      const { data: res } = await this.$http.get("categories", {
-        params: this.queryInfo,
-      });
-      if (res.meta.status !== 200) {
-        return this.$message.error("获取商品分类失败！");
+    // 映射商品分类模块的 actions
+    ...mapActions({
+      fetchCategoriesData: 'categories/fetchCategoriesList',
+      handlePageSizeChange: 'categories/handlePageSizeChange',
+      handlePageChange: 'categories/handlePageChange',
+      prepareAddCategory: 'categories/prepareAddCategory',
+      addCategory: 'categories/addCategory',
+      fetchCategoryDetail: 'categories/fetchCategoryDetail',
+      updateCategory: 'categories/updateCategory',
+      deleteCategory: 'categories/deleteCategory',
+      handleParentCateChange: 'categories/handleParentCateChange',
+      resetAddCateDialog: 'categories/resetAddCateDialog',
+      resetEditCateDialog: 'categories/resetEditCateDialog'
+    }),
+    
+    // 获取商品分类数据的包装方法
+    async fetchCategoriesList() {
+      const result = await this.fetchCategoriesData();
+      if (!result.success) {
+        this.$message.error(result.message);
       }
-      // console.log(res);
-      // 把数据列表赋值给catelist
-      this.catelist = res.data.result;
-      // 为总数据条数赋值
-      this.total = res.data.total;
     },
+    
     // 监听pagesize改变
-    handleSizeChange(newSize) {
-      this.queryInfo.pagesize = newSize;
-      this.getCateList();
-    },
-    // 监听pagenum改变
-    handleCurrentChange(newPage) {
-      this.queryInfo.pagenum = newPage;
-      this.getCateList();
-    },
-    // 点击按钮，展示添加分类的对话框
-    showAddCateDialog() {
-      // 先获取父级分类的数据列表
-      this.getParentCateList();
-      // 再展示出对话框
-      this.addCateDialogVisible = true;
-    },
-    // 获取父级分类的数据列表
-    async getParentCateList() {
-      const { data: res } = await this.$http.get("categories", {
-        params: { type: 2 },
-      });
-      if (res.meta.status !== 200) {
-        return this.$message.error("获取父级分类数据失败！");
+    async handleSizeChange(newSize) {
+      const result = await this.handlePageSizeChange(newSize);
+      if (!result.success) {
+        this.$message.error(result.message);
       }
-      //   console.log(res.data)
-      this.parentCateList = res.data;
     },
+    
+    // 监听pagenum改变
+    async handleCurrentChange(newPage) {
+      const result = await this.handlePageChange(newPage);
+      if (!result.success) {
+        this.$message.error(result.message);
+      }
+    },
+    
+    // 点击按钮，展示添加分类的对话框
+    async showAddCateDialog() {
+      const result = await this.prepareAddCategory();
+      if (!result.success) {
+        this.$message.error(result.message);
+      }
+    },
+    
     // 选择项发生变化触发这个函数
     parentCateChanged() {
-      //   console.log(this.selectedKeys)
-      // 如果 selectedKeys 数组中的 length 大于0，证明选中的父级分类
-      // 反之，就说明没有选中任何父级分类
-      if (this.selectedKeys.length > 0) {
-        // 父级分类的id
-        this.addCateForm.cat_pid =
-          this.selectedKeys[this.selectedKeys.length - 1];
-        // 为当前分类的等级赋值
-        this.addCateForm.cat_level = this.selectedKeys.length;
-        return;
-      } else {
-        // 父级分类的Id
-        this.addCateForm.cat_pid = 0;
-        // 为当前分类的等级赋值
-        this.addCateForm.cat_level = 0;
-      }
+      this.handleParentCateChange(this.selectedKeys);
     },
+    
     // 点击按钮，添加新的分类
     addCate() {
       this.$refs.addCateFormRef.validate(async (valid) => {
         if (!valid) return;
-        const { data: res } = await this.$http.post(
-          "categories",
-          this.addCateForm
-        );
-
-        if (res.meta.status !== 201) {
-          return this.$message.error("添加分类失败！");
+        
+        const result = await this.addCategory();
+        if (!result.success) {
+          this.$message.error(result.message);
+        } else {
+          this.$message.success(result.message);
         }
-
-        this.$message.success("添加分类成功！");
-        this.getCateList();
-        this.addCateDialogVisible = false;
       });
     },
+    
     // 监听对话框的关闭事件，重置表单数据
     addCateDialogClosed() {
       this.$refs.addCateFormRef.resetFields();
-      this.selectedKeys = [];
-      this.addCateForm.cat_level = 0;
-      this.addCateForm.cat_pid = 0;
+      this.resetAddCateDialog();
     },
+    
     // 展示分类信息的对话框
     async showCateEditDialog(id) {
-      const { data: res } = await this.$http.get("categories/" + id);
-      if (res.meta.status !== 200) {
-        return this.$message.error("查询分类信息失败！");
+      const result = await this.fetchCategoryDetail(id);
+      if (!result.success) {
+        this.$message.error(result.message);
       }
-      this.editCateForm = res.data;
-      this.editCateDialogVisible = true;
     },
+    
     // 修改分类信息并提交
     editCateFormDialog() {
       this.$refs.editCateRef.validate(async (valid) => {
         if (!valid) return;
-        // 发起修改用户信息的数据请求
-        const { data: res } = await this.$http.put(
-          "categories/" + this.editCateForm.cat_id,
-          { cat_name: this.editCateForm.cat_name }
-        );
-
-        if (res.meta.status !== 200) {
-          return this.$message.error("更新商品分类失败！");
+        
+        const result = await this.updateCategory();
+        if (!result.success) {
+          this.$message.error(result.message);
+        } else {
+          this.$message.success(result.message);
         }
-        // 关闭对话框
-        this.editCateDialogVisible = false;
-        // 刷新数据列表
-        this.getCateList();
-        // 提示修改成功
-        this.$message.success("更新商品分类成功！");
       });
     },
-    //
+    
+    // 监听编辑对话框的关闭事件
+    editCateDialogClosed() {
+      this.$refs.editCateRef.resetFields();
+      this.resetEditCateDialog();
+    },
+    
     // 根据id删除对应的商品分类信息
     async removeCateById(id) {
-     const confirmResult = await this.$confirm(
-        '此操作将永久删除该用户, 是否继续?',
+      const confirmResult = await this.$confirm(
+        '此操作将永久删除该分类, 是否继续?',
         '提示',
         {
           confirmButtonText: '确定',
@@ -356,19 +314,29 @@ export default {
           type: 'warning'
         }
       ).catch(err => err)
-      // 如果用户确认删除  返回值为字符串 confirm
-      // 如果用户取消删除   返回字符串 cancel
-      // console.log(confirmResult)
+      
       if (confirmResult !== 'confirm') {
         return this.$message.info('已经取消删除')
       }
-      const { data: res } = await this.$http.delete(`categories/${id}`)
-      if (res.meta.status !== 200) {
-        return this.$message.error('删除商品分类失败')
+      
+      const result = await this.deleteCategory(id);
+      if (!result.success) {
+        this.$message.error(result.message);
+      } else {
+        this.$message.success(result.message);
       }
-      this.$message.success('删除商品分类成功')
-      this.getCateList();
     },
+    
+    // 关闭添加分类对话框
+    closeAddCateDialog() {
+      this.$store.commit('categories/SET_ADD_CATE_DIALOG_VISIBLE', false);
+    },
+    
+    // 关闭编辑分类对话框
+    closeEditCateDialog() {
+      this.$store.commit('categories/SET_EDIT_CATE_DIALOG_VISIBLE', false);
+      this.resetEditCateDialog();
+    }
   },
 };
 </script>

@@ -12,14 +12,27 @@
       <el-row>
         <el-col :span="8">
           <!-- 搜索框 -->
-          <el-input placeholder="请输入内容">
-            <el-button slot="append" icon="el-icon-search"></el-button>
+          <el-input 
+            placeholder="请输入内容" 
+            v-model="searchQuery"
+            @keyup.enter.native="searchOrders"
+          >
+            <el-button 
+              slot="append" 
+              icon="el-icon-search"
+              @click="searchOrders"
+            ></el-button>
           </el-input>
         </el-col>
       </el-row>
 
       <!-- 订单列表数据 -->
-      <el-table :data="orderlist" border stripe>
+      <el-table 
+        :data="orderlist" 
+        border 
+        stripe
+        v-loading="loading"
+      >
         <el-table-column type="index" label="序号"></el-table-column>
         <el-table-column label="订单编号" prop="order_number"></el-table-column>
         <el-table-column label="订单价格" prop="order_price"></el-table-column>
@@ -82,11 +95,11 @@
         label-width="100px"
       >
         <el-form-item label="省市区/县" prop="address1">
-          <el-cascader :options="cityData" v-model="addressForm.address1">
+          <el-cascader :options="cityData" v-model="addressFormAddress1">
           </el-cascader>
         </el-form-item>
         <el-form-item label="详细地址" prop="address2">
-          <el-input v-model="addressForm.address2"></el-input>
+          <el-input v-model="addressFormAddress2"></el-input>
         </el-form-item>
       </el-form>
       <span slot="footer" class="dialog-footer">
@@ -116,25 +129,14 @@
 </template>
 
 <script>
+import { mapGetters, mapActions } from 'vuex'
 import cityData from "./citydata";
+
 export default {
   name: "Order",
   data() {
     return {
-      queryInfo: {
-        query: "",
-        pagenum: 1,
-        pagesize: 10,
-      },
-      total: 0,
-      // 订单列表
-      orderlist: [],
-      // 地址对话框
-      addressVisible: false,
-      addressForm: {
-        address1: [],
-        address2: "",
-      },
+      // 地址表单验证规则
       addressFormRules: {
         address1: [
           { required: true, message: "请选择省市区/县", trigger: "blur" },
@@ -143,54 +145,150 @@ export default {
           { required: true, message: "请填写详细地址", trigger: "blur" },
         ],
       },
+      // 城市数据
       cityData,
-      progressVisible: false,
-      // 物流信息
-      progressInfo: [],
     };
   },
-  created() {
-    this.getOrderList();
-  },
-  methods: {
-    async getOrderList() {
-      const { data: res } = await this.$http.get("orders", {
-        params: this.queryInfo,
-      });
-
-      if (res.meta.status !== 200) {
-        return this.$message.error("获取参数列表失败！");
+  
+  computed: {
+    // 映射订单模块的 getters
+    ...mapGetters({
+      orderList: 'orders/getOrderList',
+      queryInfo: 'orders/getQueryInfo',
+      total: 'orders/getTotal',
+      loading: 'orders/getLoading',
+      _searchQuery: 'orders/getSearchQuery',
+      _addressVisible: 'orders/getAddressVisible',
+      _addressForm: 'orders/getAddressForm',
+      _progressVisible: 'orders/getProgressVisible',
+      progressInfo: 'orders/getProgressInfo'
+    }),
+    
+    // 为了兼容原模板中的 orderlist 变量名
+    orderlist() {
+      return this.orderList;
+    },
+    
+    // 搜索框双向绑定
+    searchQuery: {
+      get() { return this._searchQuery; },
+      set(value) { 
+        this.$store.commit('orders/UPDATE_SEARCH_QUERY', value); 
       }
-      // console.log(res)
-      this.total = res.data.total;
-      this.orderlist = res.data.goods;
     },
-    handleSizeChange(newSize) {
-      this.queryInfo.pagesize = newSize;
-      this.getOrderList();
+    
+    // 地址对话框双向绑定
+    addressVisible: {
+      get() { return this._addressVisible; },
+      set(value) { 
+        this.$store.commit('orders/SET_ADDRESS_VISIBLE', value); 
+      }
     },
-    handleCurrentChange(newPage) {
-      this.queryInfo.pagenum = newPage;
-      this.getOrderList();
+    
+    // 地址表单双向绑定
+    addressForm: {
+      get() { return this._addressForm; },
+      set(value) { 
+        this.$store.commit('orders/SET_ADDRESS_FORM', value); 
+      }
     },
+    
+    // 地址表单字段的双向绑定
+    addressFormAddress1: {
+      get() { return this._addressForm.address1; },
+      set(value) { 
+        this.$store.commit('orders/UPDATE_ADDRESS_FORM_FIELD', { 
+          field: 'address1', 
+          value 
+        }); 
+      }
+    },
+    addressFormAddress2: {
+      get() { return this._addressForm.address2; },
+      set(value) { 
+        this.$store.commit('orders/UPDATE_ADDRESS_FORM_FIELD', { 
+          field: 'address2', 
+          value 
+        }); 
+      }
+    },
+    
+    // 物流进度对话框双向绑定
+    progressVisible: {
+      get() { return this._progressVisible; },
+      set(value) { 
+        this.$store.commit('orders/SET_PROGRESS_VISIBLE', value); 
+      }
+    }
+  },
+  
+  created() {
+    this.fetchOrderListData();
+  },
+  
+  methods: {
+    // 映射订单模块的 actions
+    ...mapActions({
+      fetchOrderListData: 'orders/fetchOrderList',
+      handlePageSizeChangeAction: 'orders/handlePageSizeChange',
+      handlePageChangeAction: 'orders/handlePageChange',
+      showAddressDialogAction: 'orders/showAddressDialog',
+      closeAddressDialogAction: 'orders/closeAddressDialog',
+      fetchProgressInfoAction: 'orders/fetchProgressInfo',
+      closeProgressDialogAction: 'orders/closeProgressDialog',
+      searchOrdersAction: 'orders/searchOrders'
+    }),
+    
+    // 获取订单列表
+    async getOrderList() {
+      const result = await this.fetchOrderListData();
+      if (!result.success) {
+        this.$message.error(result.message);
+      }
+    },
+    
+    // 分页大小变化处理
+    async handleSizeChange(newSize) {
+      const result = await this.handlePageSizeChangeAction(newSize);
+      if (!result.success) {
+        this.$message.error(result.message);
+      }
+    },
+    
+    // 当前页变化处理
+    async handleCurrentChange(newPage) {
+      const result = await this.handlePageChangeAction(newPage);
+      if (!result.success) {
+        this.$message.error(result.message);
+      }
+    },
+    
+    // 搜索订单
+    async searchOrders() {
+      const result = await this.searchOrdersAction(this.searchQuery);
+      if (!result.success) {
+        this.$message.error(result.message);
+      }
+    },
+    
     // 展示修改地址的对话框
     showBox() {
-      this.addressVisible = true;
+      this.showAddressDialogAction();
     },
+    
+    // 地址对话框关闭事件
     addressDialogClosed() {
       this.$refs.addressFormRef.resetFields();
+      this.closeAddressDialogAction();
     },
+    
     // 展示物流信息对话框
     async showProgressBox() {
-      const { data: res } = await this.$http.get("/kuaidi/804909574412544580");
-      if (res.meta.status !== 200) {
-        return this.$message.error("获取物流进度失败！");
+      const result = await this.fetchProgressInfoAction();
+      if (!result.success) {
+        this.$message.error(result.message);
       }
-      //   将信息保存至progressInfo中
-      this.progressInfo = res.data;
-      this.progressVisible = true;
-      // console.log(this.progressInfo);
-    },
+    }
   },
 };
 </script>

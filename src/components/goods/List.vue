@@ -12,14 +12,14 @@
         <el-col :span="8">
           <el-input
             placeholder="请输入内容"
-            v-model="queryInfo.query"
+            v-model="searchQuery"
             clearable
-            @clear="getGoodsList"
+            @clear="handleClearSearch"
           >
             <el-button
               slot="append"
               icon="el-icon-search"
-              @click="getGoodsList"
+              @click="handleSearch"
             ></el-button>
           </el-input>
         </el-col>
@@ -29,7 +29,7 @@
       </el-row>
 
       <!-- table表格区域 -->
-      <el-table :data="goodslist" border stripe>
+      <el-table :data="goodslist" border stripe v-loading="loading">
         <el-table-column type="index" label="序号"></el-table-column>
         <el-table-column label="商品名称" prop="goods_name"></el-table-column>
         <el-table-column
@@ -81,48 +81,88 @@
   </div>
 </template>
 <script>
-export default {
-  data() {
-    return {
-      // 查询参数对象
-      queryInfo: {
-        query: "",
-        pagenum: 1,
-        pagesize: 10,
-      },
-      // 商品列表
-      goodslist: [],
-      //  总商品数据
-      total: 0,
-    };
-  },
-  created() {
-    this.getGoodsList();
-  },
-  methods: {
-    // 根据分页获取对应的商品列表
-    async getGoodsList() {
-      const { data: res } = await this.$http.get("goods", {
-        params: this.queryInfo,
-      });
-      if (res.meta.status !== 200) {
-        return this.$message.error("获取商品列表失败");
-      }
-      this.$message.success("获取商品列表成功");
+import { mapGetters, mapActions } from 'vuex'
 
-    //   console.log(res.data);
-      this.goodslist = res.data.goods;
-      this.total = res.data.total;
+export default {
+  computed: {
+    // 映射商品模块的 getters
+    ...mapGetters({
+      goodsList: 'goods/getGoodsList',
+      queryInfo: 'goods/getQueryInfo',
+      total: 'goods/getTotal',
+      loading: 'goods/getLoading'
+    }),
+    
+    // 为了兼容原模板中的 goodslist 变量名
+    goodslist() {
+      return this.goodsList;
     },
-    handleSizeChange(newSize) {
-      this.queryInfo.pagesize = newSize;
-      this.getGoodsList();
+    
+    // 搜索关键词的双向绑定计算属性
+    searchQuery: {
+      get() { return this.queryInfo.query; },
+      set(value) { this.$store.commit('goods/UPDATE_SEARCH_QUERY', value); }
+    }
+  },
+  
+  created() {
+    this.fetchGoodsList();
+  },
+  
+  methods: {
+    // 映射商品模块的 actions
+    ...mapActions({
+      fetchGoodsListData: 'goods/fetchGoodsList',
+      searchGoods: 'goods/searchGoods',
+      handlePageSizeChange: 'goods/handlePageSizeChange',
+      handlePageChange: 'goods/handlePageChange',
+      deleteGoods: 'goods/deleteGoods',
+      clearSearch: 'goods/clearSearch'
+    }),
+    
+    // 获取商品列表的包装方法
+    async fetchGoodsList() {
+      const result = await this.fetchGoodsListData();
+      if (!result.success) {
+        this.$message.error(result.message);
+      } else {
+        this.$message.success(result.message);
+      }
     },
-    handleCurrentChange(newPage) {
-      this.queryInfo.pagenum = newPage;
-      this.getGoodsList();
+    
+    // 搜索处理
+    async handleSearch() {
+      const result = await this.searchGoods(this.searchQuery);
+      if (!result.success) {
+        this.$message.error(result.message);
+      }
     },
-    // 删除信息
+    
+    // 清空搜索处理
+    async handleClearSearch() {
+      const result = await this.clearSearch();
+      if (!result.success) {
+        this.$message.error(result.message);
+      }
+    },
+    
+    // 监听pagesize改变
+    async handleSizeChange(newSize) {
+      const result = await this.handlePageSizeChange(newSize);
+      if (!result.success) {
+        this.$message.error(result.message);
+      }
+    },
+    
+    // 监听pagenum改变
+    async handleCurrentChange(newPage) {
+      const result = await this.handlePageChange(newPage);
+      if (!result.success) {
+        this.$message.error(result.message);
+      }
+    },
+    
+    // 删除商品
     async removeById(id) {
       const confirmResult = await this.$confirm(
         "此操作将永久删除该商品, 是否继续?",
@@ -138,17 +178,19 @@ export default {
         return this.$message.info("已取消删除！");
       }
 
-      const { data: res } = await this.$http.delete(`goods/${id}`);
-      if (res.meta.status !== 200) {
-        return this.$message.error("删除商品信息失败！");
+      const result = await this.deleteGoods(id);
+      if (!result.success) {
+        this.$message.error(result.message);
+      } else {
+        this.$message.success(result.message);
       }
-      this.$message.success("删除商品信息成功！");
-      this.getGoodsList();
     },
+    
     // 添加商品
     goAddPage() {
       this.$router.push("/goods/add");
     },
+    
     // 编辑商品
     goEditPage(id) {
       this.$router.push(`/goods/edit/${id}`);

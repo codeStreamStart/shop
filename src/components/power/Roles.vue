@@ -12,21 +12,21 @@
       <!-- 添加角色按钮区域 -->
       <el-row>
         <el-col>
-          <el-button type="primary" @click="addRoleDialogVisible = true"
+          <el-button type="primary" @click="showAddRoleDialog"
             >添加角色</el-button
           >
         </el-col>
       </el-row>
 
       <!-- 角色列表区域 -->
-      <el-table :data="rolelist" row-key="id" border stripe>
+      <el-table :data="rolelist"  border stripe>
         <!-- 展开列 -->
         <el-table-column type="expand">
           <template slot-scope="scope">
             <el-row
               :class="['bdbottom', i1 === 0 ? 'bdtop' : '', 'vcenter']"
               v-for="(item1, i1) in scope.row.children"
-              :key="item1.id"
+              :key="`role-${scope.row.id}-L1-${i1}-${item1.id || i1}`"
             >
               <!-- 渲染一级权限 -->
               <el-col :span="5">
@@ -43,7 +43,7 @@
                 <el-row
                   :class="[i2 === 0 ? '' : 'bdtop', 'vcenter']"
                   v-for="(item2, i2) in item1.children"
-                  :key="item2.id"
+                  :key="`role-${scope.row.id}-L2-${i1}-${i2}-${item2.id || i2}`"
                 >
                   <el-col :span="6">
                     <el-tag
@@ -56,8 +56,8 @@
                   </el-col>
                   <el-col :span="18">
                     <el-tag
-                      v-for="item3 in item2.children"
-                      :key="item3.id"
+                      v-for="(item3, i3) in item2.children"
+                      :key="`role-${scope.row.id}-L3-${i1}-${i2}-${i3}-${item3.id || i3}`"
                       type="warning"
                       closable
                       @close="removeRightById(scope.row, item3.id)"
@@ -116,16 +116,16 @@
         label-width="80px"
       >
         <el-form-item label="角色名称" prop="roleName">
-          <el-input v-model="addFormRole.roleName"></el-input>
+          <el-input v-model="addFormRoleName"></el-input>
         </el-form-item>
         <el-form-item label="角色描述" prop="roleDesc">
-          <el-input v-model="addFormRole.roleDesc"></el-input>
+          <el-input v-model="addFormRoleDesc"></el-input>
         </el-form-item>
       </el-form>
       <!-- 底部区域 -->
       <span slot="footer" class="dialog-footer">
-        <el-button @click="addRoleDialogVisible = false">取 消</el-button>
-        <el-button type="primary" @click="addRole">确 定</el-button>
+        <el-button @click="closeAddRoleDialog">取 消</el-button>
+        <el-button type="primary" @click="handleAddRole">确 定</el-button>
       </span>
     </el-dialog>
 
@@ -143,14 +143,14 @@
         label-width="80px"
       >
         <el-form-item label="角色名称" prop="roleName">
-          <el-input v-model="editRolesForm.roleName"></el-input>
+          <el-input v-model="editRolesFormRoleName"></el-input>
         </el-form-item>
         <el-form-item label="角色描述" prop="roleDesc">
-          <el-input v-model="editRolesForm.roleDesc"></el-input>
+          <el-input v-model="editRolesFormRoleDesc"></el-input>
         </el-form-item>
       </el-form>
       <span slot="footer" class="dialog-footer">
-        <el-button @click="editRolesDialogVisible = false">取 消</el-button>
+        <el-button @click="closeEditRoleDialog">取 消</el-button>
         <el-button type="primary" @click="editRolesInfo">确 定</el-button>
       </span>
     </el-dialog>
@@ -173,7 +173,7 @@
         ref="treeRef"
       ></el-tree>
       <span slot="footer" class="dialog-footer">
-        <el-button @click="setRighgtDialogVisible = false">取 消</el-button>
+        <el-button @click="closeRightDialog">取 消</el-button>
         <el-button type="primary" @click="allotRights">确 定</el-button>
       </span>
     </el-dialog>
@@ -181,17 +181,12 @@
 </template>
 
 <script>
+import { mapGetters, mapActions } from 'vuex'
+
 export default {
   name: "Roles",
   data() {
     return {
-      // 所有角色列表数据
-      rolelist: [],
-      // 添加角色的表单数据
-      addFormRole: {
-        roleName: "",
-        roleDesc: "",
-      },
       // 添加表单的验证规则对象
       FormRoleRules: {
         roleName: [
@@ -212,99 +207,124 @@ export default {
             trigger: "blur",
           },
         ],
-      },
-      // 查询到的角色信息对象
-      editRolesForm: {},
-      // 控制添加角色对话框显示与隐藏
-      addRoleDialogVisible: false,
-      // 控制修改角色对话框的显示与隐藏
-      editRolesDialogVisible: false,
-      // 控制分配权限对话框的显示与隐藏
-      setRighgtDialogVisible: false,
-      // 所有权限的数据
-      rightslist: [],
-      // 树形控件的属性绑定对象
-      treeProps: {
-        label: "authName",
-        children: "children",
-      },
-      // 默认选中的节点id值数组
-      defKeys: [],
-      // 当前即将分配权限的角色id
-      roleId:''
+      }
     };
   },
+  
+  computed: {
+    // 映射角色模块的 getters
+    ...mapGetters({
+      rolesList: 'roles/getRolesList',
+      addRoleDialogVisible: 'roles/getAddRoleDialogVisible', 
+      editRolesDialogVisible: 'roles/getEditRolesDialogVisible',
+      setRighgtDialogVisible: 'roles/getRightDialogVisible',
+      addFormRole: 'roles/getAddFormRole',
+      editRolesForm: 'roles/getEditRolesForm',
+      currentRoleId: 'roles/getCurrentRoleId',
+      defKeys: 'roles/getDefaultCheckedKeys',
+      loading: 'roles/getLoading'
+    }),
+    // 映射权限模块的 getters
+    ...mapGetters({
+      rightslist: 'rights/getRightsList',
+      treeProps: 'rights/getTreeProps'
+    }),
+    
+    // 为了兼容原模板中的 rolelist 变量名
+    rolelist() {
+      return this.rolesList;
+    },
+    
+    // 表单字段的双向绑定计算属性
+    addFormRoleName: {
+      get() { return this.addFormRole.roleName; },
+      set(value) { this.$store.commit('roles/UPDATE_ADD_FORM_ROLE_FIELD', { field: 'roleName', value }); }
+    },
+    addFormRoleDesc: {
+      get() { return this.addFormRole.roleDesc; },
+      set(value) { this.$store.commit('roles/UPDATE_ADD_FORM_ROLE_FIELD', { field: 'roleDesc', value }); }
+    },
+    
+    editRolesFormRoleName: {
+      get() { return this.editRolesForm.roleName; },
+      set(value) { this.$store.commit('roles/UPDATE_EDIT_ROLES_FORM_FIELD', { field: 'roleName', value }); }
+    },
+    editRolesFormRoleDesc: {
+      get() { return this.editRolesForm.roleDesc; },
+      set(value) { this.$store.commit('roles/UPDATE_EDIT_ROLES_FORM_FIELD', { field: 'roleDesc', value }); }
+    }
+  },
   created() {
-    this.getRolesList();
+    this.fetchRolesList();
   },
   methods: {
+    // 映射角色模块的 actions
+    ...mapActions({
+      fetchRolesList: 'roles/fetchRolesList',
+      addRole: 'roles/addRole',
+      fetchRoleDetail: 'roles/fetchRoleDetail',
+      updateRole: 'roles/updateRole',
+      deleteRole: 'roles/deleteRole',
+      removeRoleRight: 'roles/removeRoleRight',
+      prepareRightAssignment: 'roles/prepareRightAssignment',
+      assignRoleRights: 'roles/assignRoleRights',
+      resetAddRoleDialog: 'roles/resetAddRoleDialog',
+      resetEditRoleDialog: 'roles/resetEditRoleDialog',
+      resetRightDialog: 'roles/resetRightDialog'
+    }),
+    // 映射权限模块的 actions  
+    ...mapActions({
+      fetchRightsTree: 'rights/fetchRightsTree'
+    }),
+    
+    // 获取角色列表的包装方法
     async getRolesList() {
-      const { data: res } = await this.$http.get("roles");
-      if (res.meta.status !== 200) {
-        return this.$message.error("获取角色列表失败！");
+      const result = await this.fetchRolesList();
+      if (!result.success) {
+        this.$message.error(result.message);
       }
-      this.rolelist = res.data;
-      // console.log(this.rolelist);
     },
     // 添加角色信息
-    addRole() {
+    async handleAddRole() {
       this.$refs.addFormRoleRef.validate(async (valid) => {
-        // console.log(valid)
         if (!valid) return;
-        // 可以发起添加角色的网络请求
-        const { data: res } = await this.$http.post("roles", this.addFormRole);
-        if (res.meta.status !== 201) {
-          this.$message.error("添加角色信息失败");
+        
+        const result = await this.addRole();
+        if (!result.success) {
+          this.$message.error(result.message);
         } else {
-          this.$message.success("添加角色信息成功");
+          this.$message.success(result.message);
         }
-        // 隐藏添加角色信息的对话框
-        this.addRoleDialogVisible = false;
-        // 刷新角色列表
-        this.getRolesList();
       });
     },
     // 监听添加角色信息对话框的关闭事件
     addRoleDialogClosed() {
       this.$refs.addFormRoleRef.resetFields();
+      this.resetAddRoleDialog();
     },
     // 展示编辑角色的对话框
     async showRolesEditDialog(id) {
-      const { data: res } = await this.$http.get("roles/" + id);
-
-      if (res.meta.status !== 200) {
-        return this.$message.error("查询角色信息失败！");
+      const result = await this.fetchRoleDetail(id);
+      if (!result.success) {
+        this.$message.error(result.message);
       }
-
-      this.editRolesForm = res.data;
-      this.editRolesDialogVisible = true;
     },
     // 监听修改角色对话框的关闭事件
     editRolesDialogClosed() {
       this.$refs.editRolesFormRef.resetFields();
+      this.resetEditRoleDialog();
     },
     // 修改角色信息并提交
     editRolesInfo() {
       this.$refs.editRolesFormRef.validate(async (valid) => {
         if (!valid) return;
-        // 发起修改角色信息的数据请求
-        // console.log(this.editForm)
-        const { data: res } = await this.$http.put(
-          `roles/${this.editRolesForm.roleId}`,
-          {
-            roleName: this.editRolesForm.roleName,
-            roleDesc: this.editRolesForm.roleDesc,
-          }
-        );
-        if (res.meta.status !== 200) {
-          return this.$message.error("更新角色信息失败！");
+        
+        const result = await this.updateRole();
+        if (!result.success) {
+          this.$message.error(result.message);
+        } else {
+          this.$message.success(result.message);
         }
-        // 关闭对话框
-        this.editRolesDialogVisible = false;
-        // 刷新数据列表
-        this.getRolesList();
-        // 提示修改成功
-        this.$message.success("更新角色信息成功！");
       });
     },
     // 根据id删除对应的角色信息
@@ -318,19 +338,20 @@ export default {
           type: "warning",
         }
       ).catch((err) => err);
+      
       if (confirmResult !== "confirm") {
         return this.$message.info("已经取消删除");
       }
-      const { data: res } = await this.$http.delete(`roles/${id}`);
-      if (res.meta.status !== 200) {
-        return this.$message.error("删除角色失败");
+      
+      const result = await this.deleteRole(id);
+      if (!result.success) {
+        this.$message.error(result.message);
+      } else {
+        this.$message.success(result.message);
       }
-      this.$message.success("删除角色成功");
-      this.getRolesList();
     },
     // 根据id删除对应的权限
     async removeRightById(role, rightId) {
-      // 弹框提示用户是否删除
       const confirmResult = await this.$confirm(
         "此操作将永久删除该用户对应权限, 是否继续?",
         "提示",
@@ -340,33 +361,29 @@ export default {
           type: "warning",
         }
       ).catch((err) => err);
+      
       if (confirmResult !== "confirm") {
         return this.$message.info("取消了删除");
       }
-      // console.log('确认删除')
-      const { data: res } = await this.$http.delete(
-        `roles/${role.id}/rights/${rightId}`
-      );
-      if (res.meta.status !== 200) {
-        return this.$message.error("删除权限失败！");
+      
+      const result = await this.removeRoleRight({ roleId: role.id, rightId });
+      if (!result.success) {
+        this.$message.error(result.message);
       }
-      role.children = res.data;
     },
     // 展示分配权限的对话框
     async showSetRightDialog(role) {
-      this.roleId = role.id
-      // 获取所有权限的数据
-      const { data: res } = await this.$http.get("rights/tree");
-      if (res.meta.status !== 200) {
-        return this.$message.error("获取权限数据失败！");
+      await this.prepareRightAssignment(role.id);
+      
+      const result = await this.fetchRightsTree();
+      if (!result.success) {
+        this.$message.error(result.message);
+        return;
       }
-      // 把获取到的权限数据保存到data中
-      this.rightslist = res.data;
-
-      // 递归获取三级节点的id
-      this.getLeafKeys(role, this.defKeys);
-
-      this.setRighgtDialogVisible = true;
+      
+      const defKeys = [];
+      this.getLeafKeys(role, defKeys);
+      this.$store.commit('roles/SET_DEFAULT_CHECKED_KEYS', defKeys);
     },
     // 通过递归的形式，获取角色下所有的三级权限的id，并保存到defKeys数组中
     getLeafKeys(node, arr) {
@@ -378,32 +395,45 @@ export default {
     },
     // 监听分配权限对话框的关闭事件
     setRighgtDialogClosed() {
-      this.defKeys = [];
+      this.resetRightDialog();
     },
     // 点击为角色分配权限
     async allotRights() {
-
       const keys = [
         ...this.$refs.treeRef.getCheckedKeys(),
         ...this.$refs.treeRef.getHalfCheckedKeys(),
       ];
       const idStr = keys.join(",");
-
-      const { data: res } = await this.$http.post(
-        `roles/${this.roleId}/rights`,
-        {
-          rids: idStr,
-        }
-      );
-      if (res.meta.status !== 200) {
-        return this.$message.error("分配权限失败！");
+      
+      const result = await this.assignRoleRights(idStr);
+      if (!result.success) {
+        this.$message.error(result.message);
+      } else {
+        this.$message.success(result.message);
       }
-      this.$message.success("更改权限成功！");
-
-      this.getRolesList();
-      // 隐藏对话框
-      this.setRighgtDialogVisible = false;
     },
+    
+    // 显示添加角色对话框
+    showAddRoleDialog() {
+      this.$store.commit('roles/SET_ADD_ROLE_DIALOG_VISIBLE', true);
+    },
+    
+    // 关闭添加角色对话框
+    closeAddRoleDialog() {
+      this.$store.commit('roles/SET_ADD_ROLE_DIALOG_VISIBLE', false);
+    },
+    
+    // 关闭修改角色对话框
+    closeEditRoleDialog() {
+      this.$store.commit('roles/SET_EDIT_ROLES_DIALOG_VISIBLE', false);
+      this.resetEditRoleDialog();
+    },
+    
+    // 关闭分配权限对话框
+    closeRightDialog() {
+      this.$store.commit('roles/SET_RIGHT_DIALOG_VISIBLE', false);
+      this.resetRightDialog();
+    }
   },
 };
 </script>

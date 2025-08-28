@@ -38,7 +38,8 @@ import {
     Checkbox,
     Upload,
     Timeline,
-    TimelineItem
+    TimelineItem,
+    Loading
 } from 'element-ui'
 
 
@@ -79,6 +80,7 @@ Vue.use(Checkbox)
 Vue.use(Upload)
 Vue.use(Timeline)
 Vue.use(TimelineItem)
+Vue.use(Loading.directive)
 
 Vue.prototype.$message = Message
 Vue.prototype.$confirm = MessageBox.confirm
