@@ -262,11 +262,6 @@ npm run build
 
 本项目采用 MIT 许可证 - 查看 [LICENSE](LICENSE) 文件了解详情
 
-## 📞 联系方式
-
-- 📧 邮箱：your-email@example.com
-- 🐛 问题反馈：[GitHub Issues](https://github.com/your-repo/issues)
-
 ## ⭐ 致谢
 
 感谢以下开源项目：
