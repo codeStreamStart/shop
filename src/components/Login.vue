@@ -74,7 +74,9 @@ export default {
   methods:{
     // 点击重置按钮，重置登录表单
     resetLoginForm(){
-        this.$refs.loginFormRef.resetFields()
+        this.loginForm.username = ''
+        this.loginForm.password = ''
+        this.$refs.loginFormRef.clearValidate()
     },
     login(){
         this.$refs.loginFormRef.validate(async(valid) => {
